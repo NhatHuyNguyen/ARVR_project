@@ -1,0 +1,263 @@
+---
+title: "ds1-2"
+output: html_document
+---
+
+```{r}
+library(tidyverse)
+library(readxl)
+```
+
+```{r}
+hospital_filename = "1 - Hospitalisations-for-intentional-self-harm-2023-24_National-Hospital-Morbidity-Database.xlsx"
+
+sheet_state = "NHMD S1"
+hospital_state = read_xlsx(hospital_filename, sheet=sheet_state,
+                           range="A2:T407")
+
+# take year columns
+colname_years <- colnames(hospital_state) %>% tail(16)
+
+# take only the first 4 chars
+colname_years <- colname_years %>% substr(1,4)
+
+# apply to table
+colnames(hospital_state)[5:length(colnames(hospital_state))] <- colname_years
+
+# convert all n.p values to 0
+hospital_state[hospital_state == "n.p."] <- '0'
+
+# convert all values to numeric, previously they are char due to n.p.
+hospital_state <- hospital_state %>%
+      mutate(
+        across(
+          .cols = colname_years,
+          .fns = as.numeric
+        )
+      )
+
+colnames(hospital_state)[1] <- "State" # shorter name
+hospital_state <- hospital_state %>% filter(State != "Total") # not visualise all of AU
+hospital_state <- hospital_state %>% filter(Measure == "Number") # only visualise number for now
+
+# group by state only, sum all stats, gather into long table for time series plotting
+hospital_state_only <- hospital_state %>%
+  group_by(State) %>%
+  summarise(across(colname_years, sum)) %>%
+  gather(key=year, value=number, -c(State)) %>%
+  mutate(year = as.numeric(year)) # year must be numeric or weird stuff happens
+
+
+ggplot(hospital_state_only, aes(year, number, color = State)) +
+  geom_line(linewidth = 1) +
+  labs(
+    title="Number of self-harm hospitalisations, by state"
+  )
+```
+
+```{r}
+library(tidyverse)
+library(readxl)
+```
+
+```{r}
+hospital_filename = "1 - Hospitalisations-for-intentional-self-harm-2023-24_National-Hospital-Morbidity-Database.xlsx"
+
+sheet_quintile = "NHMD S8"
+hospital_quintile = read_xlsx(hospital_filename, sheet=sheet_quintile,
+                           range="A2:P272")
+colnames_hospital_quintile <- colnames(hospital_quintile)
+colname_years <- colnames_hospital_quintile[grepl("20", colnames_hospital_quintile)]
+colname_years <- colname_years %>% substr(1,4)
+colnames(hospital_quintile)[5:length(colnames(hospital_quintile))] <- colname_years
+hospital_quintile[hospital_quintile == "n.p."] <- '0'
+
+hospital_quintile <- hospital_quintile %>%
+      mutate(
+        across(
+          .cols = all_of(colname_years),
+          .fns = as.numeric
+        )
+      )
+
+colnames(hospital_quintile)[1] <- "Sex" # shorter name
+hospital_quintile <- hospital_quintile %>% filter(`Age group` != "Total")
+hospital_quintile <- hospital_quintile %>% filter(`SEIFA Quintile` != "Total")
+hospital_quintile <- hospital_quintile %>% filter(Measure == "Number") # only visualise number for now
+
+# group by state only, sum all stats, gather into long table for time series plotting
+hospital_quintile_only <- hospital_quintile %>%
+  group_by(Sex, `SEIFA Quintile`) %>%
+  summarise(across(colname_years, sum)) %>%
+  gather(key=year, value=number, -c(Sex, `SEIFA Quintile`)) %>%
+  mutate(year = as.numeric(year)) # year must be numeric or Date or weird stuff happens
+
+
+ggplot(hospital_quintile_only, aes(year, number)) +
+  geom_line(aes(color = `SEIFA Quintile`)) + 
+  facet_grid(~Sex)
+```
+
+```{r}
+hospital_filename = "2 - 2023-deaths-aihw-suicide-and-self-harm-monitoring-nmd-suicide-icd-10-x60-x84-y87-0_1.xlsx"
+
+sheet_state = "Table NMD S4"
+hospital_state = read_xlsx(hospital_filename, sheet=sheet_state,
+                           range="A2:K92")
+
+# colname_years <- colnames_hospital_quintile[grepl(20, colnames_hospital_quintile)]
+hospital_state <- hospital_state %>% 
+  filter(Measure == 'Number')
+
+
+# convert all n.p values to 0
+hospital_state[hospital_state == "n.p."] <- '0'
+
+# convert all values to numeric, previously they are char due to n.p.
+hospital_state <- hospital_state %>%
+      mutate(
+        across(
+          .cols = colnames(hospital_state)[3:11],
+          .fns = as.numeric
+        )
+      )
+
+hospital_state <- hospital_state[, -11] # remove Australia col
+
+# group by SEIFA quintile only, sum all stats, gather into long table for time series plotting
+hospital_state_plot <- hospital_state %>%
+  gather(key=state, value=number, -c(Year, Measure))
+
+
+ggplot(hospital_state_plot, aes(Year, number, color = state)) +
+  geom_line(linewidth = 1) +
+  labs(
+    title="Number of self-harm hospitalisations, by state"
+  )
+```
+
+```{r}
+hospital_filename = "./2 - 2023-deaths-aihw-suicide-and-self-harm-monitoring-nmd-suicide-icd-10-x60-x84-y87-0_1.xlsx"
+
+sheet_age = "Table NMD S2"
+hospital_age = read_xlsx(hospital_filename, sheet=sheet_age,
+                           range="A2:DQ92")
+
+colname_years <- colnames(hospital_age) %>% tail(16)
+
+# hospital_age[hospital_age == "n.p."] <- '0'
+# 
+# hospital_age <- hospital_age %>%
+#       mutate(
+#         across(
+#           .cols = colname_years,
+#           .fns = as.numeric
+#         )
+#       )
+
+colnames(hospital_age)[1] <- "Age" # shorter name
+hospital_age <- hospital_age %>% filter(Age != "Total") # not visualise all of AU
+hospital_age <- hospital_age %>% filter(Measure == "Number") # only visualise number for now
+
+
+hospital_age_only <- hospital_age %>%
+  group_by(Age) %>%
+  summarise(across(colname_years, sum)) %>%
+  gather(key=year, value=number, -c(Age)) %>%
+  mutate(year = as.numeric(year)) # year must be numeric or Date or weird stuff happens
+
+
+ggplot(hospital_age_only, aes(year, number)) +
+  geom_line(aes(color=Age))
+```
+
+```{r}
+hospital_filename <- "./2 - 2023-deaths-aihw-suicide-and-self-harm-monitoring-nmd-suicide-icd-10-x60-x84-y87-0_1.xlsx"
+sheet_age = "Table NMD S14"
+pyscho_factor = read_xlsx(hospital_filename, sheet=sheet_age,
+                           range="A2:K344")
+
+colname_years <- colnames(pyscho_factor)[grepl(20, colnames(pyscho_factor))]
+
+# colnames(pyscho_factor)[1] <- "Risk Factor"
+
+pyscho_factor <- pyscho_factor %>%
+  filter(!grepl("(?i)Total", `Risk Factor`)) %>%
+  filter(!grepl("(?i)Total", `Age Group`)) %>%
+  filter(Measure == "Proportion")
+
+pyscho_factor[pyscho_factor == "n.p."] <- '0'
+pyscho_factor[pyscho_factor == "—"] <- '0'
+pyscho_factor$`Risk Factor` <- substr(pyscho_factor$`Risk Factor`, 1, 4)
+
+pyscho_factor <- pyscho_factor %>%
+  mutate(
+    across(
+      .cols = colname_years,
+      .fns = ~ as.numeric(gsub("%", "", as.character(.)))
+    )
+  )
+
+pyscho_factor_grouped <- pyscho_factor %>%
+  group_by(`Risk Factor`, Sex) %>%
+  summarise(across(colname_years, ~sum(.x, na.rm = TRUE)), .groups = "drop") %>%
+  gather(key = year, value = number, -c(`Risk Factor`, Sex)) %>%
+  mutate(year = as.numeric(year))
+
+ggplot(pyscho_factor_grouped, aes(year, number, color = `Risk Factor`)) +
+  geom_line() +
+  facet_wrap(~ Sex, scales = "free_y") +
+  scale_x_continuous(breaks = 2017:2023, limits = c(2017, 2023)) +
+  labs(x = "Year", y = "Proportion (%)", color = "Risk factor") +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1, size = 9),
+    plot.margin = margin(10, 10, 50, 10),   # add more bottom space
+    strip.text = element_text(face="bold")
+  )
+```
+
+```{r}
+hospital_filename <- "./2 - 2023-deaths-aihw-suicide-and-self-harm-monitoring-nmd-suicide-icd-10-x60-x84-y87-0_1.xlsx"
+sheet_age = "Table NMD S12a"
+seifa_factor = read_xlsx(hospital_filename, sheet=sheet_age,
+                           range="A2:AA92")
+
+colname_years <- colnames(seifa_factor)[grepl('19|20', colnames(pyscho_factor))]
+
+# colnames(pyscho_factor)[1] <- "Risk Factor"
+
+seifa_factor <- seifa_factor %>%
+  filter(!grepl("(?i)All", Mechanism)) %>%
+  filter(Measure == "Per cent")
+
+seifa_factor[seifa_factor == "n.p."] <- '0'
+# seifa_factor[seifa_factor == "—"] <- '0'
+
+seifa_factor <- seifa_factor %>%
+  mutate(
+    across(
+      .cols = colname_years,
+      .fns = ~ as.numeric(gsub("%", "", as.character(.)))
+    )
+  )
+
+seifa_factor_grouped <- seifa_factor %>%
+  group_by(`SEIFA category`, Mechanism) %>%
+  summarise(across(colname_years, ~sum(.x, na.rm = TRUE)), .groups = "drop") %>%
+  gather(key = year, value = number, -c(`SEIFA category`, Mechanism)) %>%
+  mutate(year = as.numeric(year))
+
+ggplot(seifa_factor_grouped, aes(year, number, color = `SEIFA category`)) +
+  geom_line() +
+  facet_wrap(~Mechanism, scales = "free_y") +
+  scale_x_continuous(breaks = 2001:2023, limits = c(2001, 2023)) +
+  labs(x = "Year", y = "Proportion (%)") +
+  theme_minimal()
+  # theme(
+  #   axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1, size = 9),
+  #   plot.margin = margin(10, 10, 50, 10),   # add more bottom space
+  #   strip.text = element_text(face="bold")
+  # )
+
+```
